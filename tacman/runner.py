@@ -47,6 +47,17 @@ def resolve_params(entry: Entry, supplied: Dict[str, str]) -> Tuple[Dict[str, st
     return values, missing
 
 
+def unsafe_params(values: Dict[str, str]) -> List[str]:
+    """Names of params whose value starts with '-'.
+
+    Quoting stops a value from running extra shell commands, but a value like
+    '-y' or '--force' would still be read as an option by the program it is
+    passed to (`apt install -y {package}` with package=--force). No legitimate
+    package, service or host name starts with '-', so such values are refused.
+    """
+    return [name for name, value in values.items() if value.startswith("-")]
+
+
 def fill_params(entry: Entry, values: Dict[str, str]) -> str:
     """Substitute {name} placeholders with shell-quoted values.
 

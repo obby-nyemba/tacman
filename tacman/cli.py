@@ -12,10 +12,10 @@ import sys
 import traceback
 from typing import Dict, List, Optional
 
-from . import SCHEMA
+from . import SCHEMA, __version__
 from .catalog import CatalogError, add_custom, delete_custom, describe_custom, edit_custom, load_catalog
 from .detect import detect_machine
-from .runner import make_emitter, make_job, resolve_params, run_queue
+from .runner import make_emitter, make_job, resolve_params, run_queue, unsafe_params
 
 EXIT_OK, EXIT_ERROR, EXIT_USAGE, EXIT_UNKNOWN_ID, EXIT_CONFIRM, EXIT_JOB_FAILED = 0, 1, 2, 3, 4, 5
 
@@ -80,6 +80,28 @@ def cmd_list(args) -> int:
     return ok({"entries": [e.to_dict() for e in entries]}, pretty=args.pretty)
 
 
+def collect_param_values(by_id, ids, supplied):
+    """Per entry id: its param values, the required params nobody supplied, and
+    the params whose value would be mistaken for an option (starts with '-')."""
+    values_by_id: Dict[str, Dict[str, str]] = {}
+    missing = []
+    unsafe = []
+    for entry_id in dict.fromkeys(ids):
+        values, absent = resolve_params(by_id[entry_id], supplied)
+        values_by_id[entry_id] = values
+        missing += [{"id": entry_id, "name": name} for name in absent]
+        unsafe += [{"id": entry_id, "name": name} for name in unsafe_params(values)]
+    return values_by_id, missing, unsafe
+
+
+def unsafe_param_error(unsafe) -> int:
+    names = ", ".join("%s.%s" % (u["id"], u["name"]) for u in unsafe)
+    return fail("invalid_param",
+                "Param value starts with '-', which the command could mistake for an option: "
+                + names + ". Values must not start with '-'.",
+                EXIT_USAGE, {"params": unsafe})
+
+
 def cmd_run(args) -> int:
     machine = detect_machine()
     by_id = {e.id: e for e in load_catalog(machine)}
@@ -90,15 +112,12 @@ def cmd_run(args) -> int:
                     EXIT_UNKNOWN_ID, {"ids": unknown})
 
     supplied = parse_params(args.param)
-    values_by_id: Dict[str, Dict[str, str]] = {}
-    missing = []
-    for entry_id in dict.fromkeys(args.ids):
-        values, absent = resolve_params(by_id[entry_id], supplied)
-        values_by_id[entry_id] = values
-        missing += [{"id": entry_id, "name": name} for name in absent]
+    values_by_id, missing, unsafe = collect_param_values(by_id, args.ids, supplied)
     if missing:
         names = ", ".join("%s.%s" % (m["id"], m["name"]) for m in missing)
         return fail("missing_param", "Missing required param(s): " + names, EXIT_USAGE, {"params": missing})
+    if unsafe:
+        return unsafe_param_error(unsafe)
 
     if not args.dry_run:
         approved = {s.strip() for s in (args.confirm_risky or "").split(",") if s.strip()}
@@ -126,12 +145,9 @@ def cmd_plan(args) -> int:
                     EXIT_UNKNOWN_ID, {"ids": unknown})
 
     supplied = parse_params(args.param)
-    values_by_id: Dict[str, Dict[str, str]] = {}
-    missing = []
-    for entry_id in dict.fromkeys(args.ids):
-        values, absent = resolve_params(by_id[entry_id], supplied)
-        values_by_id[entry_id] = values
-        missing += [{"id": entry_id, "name": name} for name in absent]
+    values_by_id, missing, unsafe = collect_param_values(by_id, args.ids, supplied)
+    if unsafe:
+        return unsafe_param_error(unsafe)
 
     jobs = []
     for entry_id in args.ids:
@@ -186,6 +202,7 @@ def _interactive() -> bool:
 def build_parser() -> argparse.ArgumentParser:
     parser = JsonArgumentParser(prog="tacman", description="Curated Linux command catalog (JSON interface).")
     # dest must not be "command": `custom add/edit --command` would overwrite it.
+    parser.add_argument("--version", action="version", version="tacman %s" % __version__)
     sub = parser.add_subparsers(dest="subcommand", required=False)
 
     def add(name, func, help_text):
