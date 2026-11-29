@@ -1,12 +1,13 @@
 # tacman JSON Interface (schema 1) - DRAFT
 
-**Implementation status (engine 0.2.0):** everything in this document is
+**Implementation status (engine 0.2.1):** everything in this document is
 implemented and tested: `info`, `list`, `plan`, `run` (including `--dry-run`) and
 the `custom add/edit/delete` commands.
 
 `tacman menu` is an interactive front-end that uses only this interface, so it
 doubles as a reference client. `info` and `list` accept `--pretty` for indented
-output meant for humans.
+output meant for humans. `tacman --version` prints `tacman 0.2.1` as plain text (the
+one exception to "JSON only"); programs should read `engine_version` from `info`.
 
 tacman is a Python engine. Front-ends and tools written in any language use it by
 running the `tacman` command with `--json` and reading what it prints. This file
@@ -113,13 +114,22 @@ values with `--param package=nginx`. If one queue has two entries that need the
 same param name (install and remove both want `package`), use the namespaced form
 `--param install-package.package=nginx`, which wins over the plain form.
 
+**Values must not start with `-`.** Quoting stops a value from running extra shell
+commands, but a value like `--force` would still be read as an *option* by the
+program it is passed to (`apt install -y --force`). No real package, service or host
+name starts with a dash, so `run` and `plan` refuse such a value with the error
+`invalid_param` (exit code 2; `details.params` lists the offending `id` and `name`).
+Nothing runs. A dash anywhere else in the value (`lib32-gcc-libs`) is fine. A missing
+param is reported before an invalid one. Front-ends should check this while the user
+types; the menu does.
+
 ## 4. Commands
 
 ### `tacman info --json`
 
 ```json
 { "schema": 1, "ok": true, "data": {
-    "engine_version": "0.2.0",
+    "engine_version": "0.2.1",
     "distro_id": "ubuntu",
     "distro_name": "Ubuntu",
     "id_like": ["debian"],
@@ -167,6 +177,8 @@ Dry run. Shows exactly what would execute, in order, and changes nothing.
   `"missing_params": [{"id": "install-package", "name": "package"}]`. The affected
   job still appears, with its `{package}` placeholder unfilled in `command`.
 - An unknown id is an error (`unknown_id`, exit code 3), as with `run`.
+- A param value starting with `-` is an error (`invalid_param`, exit code 2), as with
+  `run`: see "Params" in section 3.
 - `argv` is exactly what `run` would execute. For `sudo` entries it starts with
   `["sudo", "-n"]`, unless the engine itself runs as root.
 
@@ -247,15 +259,15 @@ tacman custom delete --json <id>
 
 ## 5. Error codes (`error.code`)
 
-`unknown_id`, `missing_param`, `confirmation_required`, `builtin_readonly`,
-`invalid_entry`, `catalog_unreadable`, `usage`, `internal`.
+`unknown_id`, `missing_param`, `invalid_param`, `confirmation_required`,
+`builtin_readonly`, `invalid_entry`, `catalog_unreadable`, `usage`, `internal`.
 
 | `error.code` | Exit code |
 |--------------|-----------|
 | `unknown_id` | 3 |
 | `confirmation_required` | 4 |
 | `catalog_unreadable`, `internal` | 1 |
-| `usage`, `missing_param`, `builtin_readonly`, `invalid_entry` | 2 |
+| `usage`, `missing_param`, `invalid_param`, `builtin_readonly`, `invalid_entry` | 2 |
 
 (Exit codes 5 and 130 come from `run` itself and have no error object.)
 

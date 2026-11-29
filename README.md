@@ -18,6 +18,7 @@ python3 -m tacman info
 python3 -m tacman list [--category Disk] [--search word]
 python3 -m tacman run disk-usage uptime-load
 python3 -m tacman run install-package --param package=htop --dry-run
+python3 -m tacman --version
 python3 -m tacman plan install-package --param package=htop     # show what would run
 python3 -m tacman custom add --name "Long listing" --command "ls -la"
 python3 -m tacman run restart-networking --confirm-risky restart-networking

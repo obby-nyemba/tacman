@@ -134,6 +134,9 @@ def collect_params(queue: List[Entry]) -> Dict[str, str]:
         for p in e["params"]:
             while True:
                 value = input("  %s - %s: " % (e["name"], p["prompt"])).strip()
+                if value.startswith("-"):
+                    print("  values can't start with '-' (the command could mistake it for an option)")
+                    continue
                 if value or not p.get("required", True):
                     break
                 print("  this one is required")

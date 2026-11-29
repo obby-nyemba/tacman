@@ -38,6 +38,7 @@ so your commits are credited to you.
 - Package commands need both an `apt` and a `pacman` variant. A test checks this.
 - Commands run under `sh -c`: plain POSIX shell only, no `read -p` or other bash-isms.
 - Anything that asks for input uses `params` with `{name}` placeholders, never a prompt.
+  (Param values are shell-quoted, and values starting with `-` are refused automatically.)
 - Mark anything destructive `"risky": true` and anything needing root `"sudo": true`.
 
 **The JSON contract** (`INTERFACE.md`)
