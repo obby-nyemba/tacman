@@ -1,13 +1,16 @@
 # tacman JSON Interface (schema 1) - DRAFT
 
-**Implementation status (engine 0.2.1):** everything in this document is
+**Implementation status (engine 0.3.0):** everything in this document is
 implemented and tested: `info`, `list`, `plan`, `run` (including `--dry-run`) and
 the `custom add/edit/delete` commands.
 
 `tacman menu` is an interactive front-end that uses only this interface, so it
 doubles as a reference client. `info` and `list` accept `--pretty` for indented
-output meant for humans. `tacman --version` prints `tacman 0.2.1` as plain text (the
+output meant for humans. `tacman --version` prints `tacman 0.3.0` as plain text (the
 one exception to "JSON only"); programs should read `engine_version` from `info`.
+
+The menu also keeps `sudo` unlocked while it is open, and `run --keep-sudo` does the
+same for one queue; see "Sudo and your password" below.
 
 tacman is a Python engine. Front-ends and tools written in any language use it by
 running the `tacman` command with `--json` and reading what it prints. This file
@@ -129,7 +132,7 @@ types; the menu does.
 
 ```json
 { "schema": 1, "ok": true, "data": {
-    "engine_version": "0.2.1",
+    "engine_version": "0.3.0",
     "distro_id": "ubuntu",
     "distro_name": "Ubuntu",
     "id_like": ["debian"],
@@ -193,6 +196,11 @@ Options:
 - `--confirm-risky id1,id2` approves specific risky entries (or `all`).
 - `--on-failure continue|abort` (default `abort`).
 - `--dry-run` behaves like `plan` but in event form.
+- `--keep-sudo` renews sudo's password timer in the background while the queue runs,
+  so a long queue can't outlast it. It is used only if a job needs `sudo` and the engine
+  is not root, and it is ignored with `--dry-run`. Cache the password first (`sudo -v`);
+  the engine never asks for it and never sees it. It is best effort: if the timer can't
+  be renewed, later `sudo` jobs fail with `sudo_password_required` as usual.
 
 Before anything runs, the engine validates the whole queue. If a risky id isn't
 approved it exits with code 4 and runs nothing. If an id is unknown, code 3. If a
@@ -270,6 +278,24 @@ tacman custom delete --json <id>
 | `usage`, `missing_param`, `invalid_param`, `builtin_readonly`, `invalid_entry` | 2 |
 
 (Exit codes 5 and 130 come from `run` itself and have no error object.)
+
+## Sudo and your password
+
+Tacman never sees, asks for or stores your sudo password. `sudo` asks you directly,
+once (`sudo -v`), and the engine's jobs run with `sudo -n`, which can never prompt.
+
+To stop sudo's timer running out mid-queue there is an opt-in keep-alive: while it is
+on, a background thread runs `sudo -n -v` every 30 seconds. That only extends the timer
+sudo already created. It cannot create one, it runs nothing else, and it gives up
+quietly the first time a renewal fails. It stops when the menu is closed, or when the
+`run` that started it ends.
+
+- **Menu:** when a queue needs `sudo`, it offers to ask sudo for the password and keep
+  it unlocked until you quit (asked once per session).
+- **Other front-ends:** run `sudo -v` in the terminal, then use `run --keep-sudo`.
+- **Trade-off:** while sudo is unlocked, other programs running as you in the same
+  terminal can use it without a password. That is how sudo's timer always works; the
+  keep-alive only makes the window last longer.
 
 ## 6. Catalog file format (for people adding entries)
 

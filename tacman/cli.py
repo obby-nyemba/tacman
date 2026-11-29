@@ -16,6 +16,7 @@ from . import SCHEMA, __version__
 from .catalog import CatalogError, add_custom, delete_custom, describe_custom, edit_custom, load_catalog
 from .detect import detect_machine
 from .runner import make_emitter, make_job, resolve_params, run_queue, unsafe_params
+from .sudo import SudoKeepAlive
 
 EXIT_OK, EXIT_ERROR, EXIT_USAGE, EXIT_UNKNOWN_ID, EXIT_CONFIRM, EXIT_JOB_FAILED = 0, 1, 2, 3, 4, 5
 
@@ -129,8 +130,19 @@ def cmd_run(args) -> int:
                         EXIT_CONFIRM, {"ids": unapproved})
 
     jobs = [make_job(by_id[i], values_by_id[i], machine) for i in args.ids]
-    return run_queue(jobs, make_emitter(sys.stdout),
-                     on_failure=args.on_failure, dry_run=args.dry_run)
+
+    # Optional: keep sudo's password timer alive so a long queue can't run out of
+    # time halfway. Only worth doing when a job really uses sudo.
+    keeper = None
+    if args.keep_sudo and not args.dry_run and not machine.is_root and any(j.entry.sudo for j in jobs):
+        keeper = SudoKeepAlive()
+        keeper.start()
+    try:
+        return run_queue(jobs, make_emitter(sys.stdout),
+                         on_failure=args.on_failure, dry_run=args.dry_run)
+    finally:
+        if keeper is not None:
+            keeper.stop()
 
 
 def cmd_plan(args) -> int:
@@ -225,6 +237,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--confirm-risky", metavar="IDS", help="comma-separated ids, or 'all'")
     p.add_argument("--on-failure", choices=["continue", "abort"], default="abort")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--keep-sudo", action="store_true",
+                   help="renew sudo's password timer while the queue runs (cache it first with: sudo -v)")
 
     p = add("plan", cmd_plan, "show exactly what would run, without running anything")
     p.add_argument("ids", nargs="+", metavar="id")

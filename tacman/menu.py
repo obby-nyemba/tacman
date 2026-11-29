@@ -12,6 +12,8 @@ import subprocess
 import sys
 from typing import Dict, List, Optional, Set, Tuple
 
+from .sudo import SudoKeepAlive
+
 ENGINE = [sys.executable, "-m", "tacman"]
 RANGE = re.compile(r"(\d+)-(\d+)")
 
@@ -162,15 +164,35 @@ def confirm_risky(queue: List[Entry]) -> Tuple[List[Entry], Set[str]]:
     return kept, approved
 
 
-def ensure_sudo(info: Dict, queue: List[Entry]) -> None:
-    """The engine uses `sudo -n` (never prompts), so offer to cache the
-    password up front instead of failing halfway through the queue."""
-    if info.get("sudo_cached") or not any(e["sudo"] for e in queue):
+def ensure_sudo(queue: List[Entry], keeper: SudoKeepAlive) -> None:
+    """The engine uses `sudo -n` (never prompts), so make sure the password is
+    cached before the queue starts, and offer to keep sudo unlocked for as long
+    as the menu is open: you type the password once, and a long queue can't
+    outlast sudo's timer. Tacman never sees the password; `sudo -v` asks you."""
+    if not any(e["sudo"] for e in queue):
         return
-    print("\nSome jobs need sudo and your password isn't cached.")
-    if input("Run 'sudo -v' now to enter it? [Y/n]: ").strip().lower() in ("", "y", "yes"):
-        if subprocess.run(["sudo", "-v"]).returncode != 0:
-            print("sudo did not succeed; jobs that need it will fail.")
+    try:
+        info = call("info")  # fresh answer: the timer may have run out since the last job
+    except EngineError:
+        return
+    if info.get("is_root") or keeper.active:
+        return
+    cached = bool(info.get("sudo_cached"))
+    if cached and keeper.declined:
+        return  # already asked this session
+    if cached:
+        question = "Keep sudo unlocked while this menu is open? [Y/n]: "
+    else:
+        print("\nSome jobs need sudo and your password isn't cached.")
+        question = "Enter it now and keep sudo unlocked while this menu is open? [Y/n]: "
+    if input(question).strip().lower() not in ("", "y", "yes"):
+        keeper.declined = True
+        return
+    if not cached and subprocess.run(["sudo", "-v"]).returncode != 0:
+        print("sudo did not succeed; jobs that need it will fail.")
+        return
+    keeper.start()
+    print("sudo will stay unlocked until you quit the menu.")
 
 
 # ---------------------------------------------------------------- running
@@ -330,6 +352,7 @@ def main() -> int:
         print("No catalog entries apply to this machine.")
         return 1
 
+    keeper = SudoKeepAlive()
     try:
         while True:
             print_menu(entries)
@@ -358,10 +381,12 @@ def main() -> int:
             if not queue:
                 print("nothing left to run.")
                 continue
-            ensure_sudo(info, queue)
+            ensure_sudo(queue, keeper)
             run_queue_interactive(queue, params, approved)
             if input("\nPress Enter to return to the menu, or q to quit: ").strip().lower() in ("q", "quit"):
                 return 0
     except (KeyboardInterrupt, EOFError):
         print("\nbye.")
         return 0
+    finally:
+        keeper.stop()  # sudo's own timer then runs out as usual
