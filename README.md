@@ -5,34 +5,94 @@
 Pick Linux commands from a menu instead of typing them. Python engine with a
 JSON interface, built for Debian and Arch.
 
-A curated command catalog plus a sequential run queue. The Python engine is the
-core; front-ends in any language talk to it through the contract in
-[INTERFACE.md](INTERFACE.md).
+Tacman has a catalog of about 30 everyday admin commands (system info, packages,
+disk, network, users, services). It detects your distro, shows only the commands
+that work on it, lets you pick several, and runs them one at a time with live
+output. Risky commands need an explicit yes.
 
-Targets Debian-family (apt) and Arch-family (pacman) systems. Python 3.8+,
-standard library only.
+**Works on:** the Debian family (apt: Debian, Ubuntu, Mint, Pop!_OS, Kali) and the
+Arch family (pacman: Arch, Manjaro, EndeavourOS). On any other distro it still
+starts, but only shows the commands that work everywhere.
+
+**Needs:** Python 3.8 or newer. Nothing to install: it uses only the standard library.
+
+## Quick start
 
 ```
-python3 -m tacman menu     # interactive menu (same as just: python3 -m tacman)
-python3 -m tacman info
-python3 -m tacman list [--category Disk] [--search word]
-python3 -m tacman run disk-usage uptime-load
-python3 -m tacman run install-package --param package=htop --dry-run
+git clone https://github.com/obby-nyemba/tacman.git
+cd tacman
+python3 -m tacman
+```
+
+That opens the menu. It looks like this (trimmed):
+
+```
+Distro: Ubuntu (ubuntu)  |  like: debian
+
+== System info ==
+    1. Kernel & hostname                         uname -a
+    2. Memory usage                              RAM usage summary
+    ...
+
+== Packages ==
+    7. Update system              [sudo]         refresh + upgrade all packages
+    8. Install package            [sudo]         install a package by name
+    9. Remove package             [sudo] [RISKY] remove a package by name
+    ...
+```
+
+Type numbers, ranges or a keyword, separated by spaces: `1 4 6-8`, or `disk`. Then
+review your queue (`move 2 1`, `del 3`, `run`). Tacman asks for anything a command
+needs, like a package name, runs the jobs one at a time, and if one fails you choose
+whether to continue or stop. Type `add` to add a command of your own, `delete` to
+remove one of yours, and `q` to quit.
+
+To get a `tacman` command instead of `python3 -m tacman`, run `pip install .` inside
+a virtual environment, or `pipx install .`
+
+## Using it from scripts
+
+Everything except the menu prints JSON, so any language can use it. Add `--pretty` to
+`info` and `list` to make the output readable.
+
+Look around:
+
+```
+python3 -m tacman info --pretty            # your distro and package manager
+python3 -m tacman list --category Disk     # what is available (also: --search word)
 python3 -m tacman --version
-python3 -m tacman run update-system --keep-sudo   # renew sudo's timer during a long run
-python3 -m tacman plan install-package --param package=htop     # show what would run
-python3 -m tacman custom add --name "Long listing" --command "ls -la"
-python3 -m tacman run restart-networking --confirm-risky restart-networking
 ```
 
-Run the tests: `python3 -m unittest discover`
+Preview before running (nothing is changed):
 
-Layout: `tacman/detect.py` (distro + package manager), `tacman/catalog.py`
-(builtin + custom entries), `tacman/runner.py` (queue, params, sudo),
-`tacman/cli.py` (commands + JSON output),
-`tacman/menu.py` (interactive menu), `tacman/data/builtin.json` (the catalog).
-Custom entries: `~/.config/tacman/catalog.json`, same format as `builtin.json`. Add
-them from the menu (type `add`) or with `tacman custom add`.
+```
+python3 -m tacman plan install-package --param package=htop
+python3 -m tacman run install-package --param package=htop --dry-run
+```
+
+Run:
+
+```
+python3 -m tacman run disk-usage uptime-load
+python3 -m tacman run update-system --keep-sudo     # long run: keep sudo unlocked
+```
+
+**Risky commands** (like `restart-networking` or `remove-package`) are refused unless
+you confirm them with `--confirm-risky <id>`. Confirming really runs them, so only do
+it when you mean to.
+
+**Parameters:** entries that need input take `--param name=value`. Values are
+shell-quoted, and values that start with `-` are refused so they can't be mistaken
+for options.
+
+**Your own commands:**
+
+```
+python3 -m tacman custom add --name "Long listing" --command "ls -la"
+python3 -m tacman custom delete long-listing
+```
+
+They are stored in `~/.config/tacman/catalog.json`.
 
 ## Sudo and your password
 
@@ -46,9 +106,23 @@ While sudo is unlocked, other programs running as you in the same terminal can u
 without a password too. That is how sudo's timer always works; keeping it alive just
 makes the window longer.
 
-## Contributing
+## For developers
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+The engine's JSON interface is documented in [INTERFACE.md](INTERFACE.md). Front-ends
+in any language are built on it, and the menu is a working example. The same file
+describes the catalog format (section 6) if you want to add commands.
+
+- `tacman/detect.py`: distro and package manager
+- `tacman/catalog.py`: built-in and custom entries
+- `tacman/runner.py`: the run queue, parameters, the sudo prefix
+- `tacman/sudo.py`: the sudo keep-alive
+- `tacman/cli.py`: the commands and their JSON output
+- `tacman/menu.py`: the interactive menu
+- `tacman/data/builtin.json`: the catalog
+- `tests/`: run them with `python3 -m unittest discover`
+
+GitHub runs the tests on every pull request, on Debian, Arch and Python 3.8, 3.10
+and 3.12. To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
