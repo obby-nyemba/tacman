@@ -27,7 +27,7 @@ python3 -m tacman
 That opens the menu. It looks like this (trimmed):
 
 ```
-Distro: Ubuntu (ubuntu)  |  like: debian
+Distro: Arch Linux (arch)
 
 == System info ==
     1. Kernel & hostname                         uname -a
@@ -41,11 +41,15 @@ Distro: Ubuntu (ubuntu)  |  like: debian
     ...
 ```
 
+![The Tacman menu on Arch Linux](docs/images/menu.png)
+
 Type numbers, ranges or a keyword, separated by spaces: `1 4 6-8`, or `disk`. Then
 review your queue (`move 2 1`, `del 3`, `run`). Tacman asks for anything a command
 needs, like a package name, runs the jobs one at a time, and if one fails you choose
 whether to continue or stop. Type `add` to add a command of your own, `delete` to
 remove one of yours, and `q` to quit.
+
+![Picking two commands and running them](docs/images/run.png)
 
 To get a `tacman` command instead of `python3 -m tacman`, run `pip install .` inside
 a virtual environment, or `pipx install .`
