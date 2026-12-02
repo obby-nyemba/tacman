@@ -1,16 +1,20 @@
 # tacman JSON Interface (schema 1) - DRAFT
 
-**Implementation status (engine 0.3.0):** everything in this document is
+**Implementation status (engine 0.4.0):** everything in this document is
 implemented and tested: `info`, `list`, `plan`, `run` (including `--dry-run`) and
 the `custom add/edit/delete` commands.
 
 `tacman menu` is an interactive front-end that uses only this interface, so it
 doubles as a reference client. `info` and `list` accept `--pretty` for indented
-output meant for humans. `tacman --version` prints `tacman 0.3.0` as plain text (the
+output meant for humans. `tacman --version` prints `tacman 0.4.0` as plain text (the
 one exception to "JSON only"); programs should read `engine_version` from `info`.
 
 The menu also keeps `sudo` unlocked while it is open, and `run --keep-sudo` does the
 same for one queue; see "Sudo and your password" below.
+
+The menu shows a banner and colors only in a real terminal (`NO_COLOR=1` or
+`tacman menu --no-color` turn the colors off; `TACMAN_THEME=neon|matrix|sunset` picks
+the banner colors). The JSON commands never print colors or a banner.
 
 tacman is a Python engine. Front-ends and tools written in any language use it by
 running the `tacman` command with `--json` and reading what it prints. This file
@@ -132,7 +136,7 @@ types; the menu does.
 
 ```json
 { "schema": 1, "ok": true, "data": {
-    "engine_version": "0.3.0",
+    "engine_version": "0.4.0",
     "distro_id": "ubuntu",
     "distro_name": "Ubuntu",
     "id_like": ["debian"],

@@ -7,17 +7,23 @@ another language would. Start it with `python3 -m tacman menu`.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
 from typing import Dict, List, Optional, Set, Tuple
 
+from . import __version__
+from .style import PLAIN, Style, banner_lines, can_encode, make_style
 from .sudo import SudoKeepAlive
 
 ENGINE = [sys.executable, "-m", "tacman"]
 RANGE = re.compile(r"(\d+)-(\d+)")
 
 Entry = Dict[str, object]
+
+# Plain by default (tests, pipes). main() switches colors on in a real terminal.
+STYLE: Style = PLAIN
 
 
 class EngineError(Exception):
@@ -43,9 +49,15 @@ def print_menu(entries: List[Entry]) -> None:
     for number, e in enumerate(entries, 1):
         if e["category"] != category:
             category = e["category"]
-            print("\n== %s ==" % category)
-        flags = ("[sudo] " if e["sudo"] else "") + ("[RISKY] " if e["risky"] else "")
-        print("  %3d. %-26s %-15s%s" % (number, e["name"], flags, e["description"]))
+            print("\n" + STYLE.paint("== %s ==" % category, "heading"))
+        flags = ""
+        if e["sudo"]:
+            flags += STYLE.paint("[sudo]", "sudo") + " "
+        if e["risky"]:
+            flags += STYLE.paint("[RISKY]", "risky") + " "
+        flags += " " * (15 - (7 if e["sudo"] else 0) - (8 if e["risky"] else 0))  # keep the columns aligned
+        print("  %s %s %s%s" % (STYLE.paint("%3d." % number, "number"), "%-26s" % e["name"],
+                               flags, STYLE.paint(str(e["description"]), "soft")))
 
 
 def parse_selection(text: str, entries: List[Entry]) -> List[int]:
@@ -83,9 +95,10 @@ def parse_selection(text: str, entries: List[Entry]) -> List[int]:
 
 # ---------------------------------------------------------------- queue
 def show_queue(queue: List[Entry]) -> None:
-    print("\n---- Run queue ----")
+    print("\n" + STYLE.paint("---- Run queue ----", "title"))
     for position, e in enumerate(queue, 1):
-        print("  %d. %s  ->  %s%s" % (position, e["name"], "sudo " if e["sudo"] else "", e["command"]))
+        print("  %s %s  %s  %s%s" % (STYLE.paint("%d." % position, "number"), e["name"], STYLE.paint("->", "dim"),
+                                  STYLE.paint("sudo ", "sudo") if e["sudo"] else "", e["command"]))
 
 
 def review_queue(queue: List[Entry]) -> Optional[List[Entry]]:
@@ -93,7 +106,7 @@ def review_queue(queue: List[Entry]) -> Optional[List[Entry]]:
     queue = list(queue)
     while True:
         show_queue(queue)
-        print("\nCommands: 'run' to execute | 'move <from> <to>' | 'del <n>' | 'quit' (back to menu)")
+        print("\n" + STYLE.paint("Commands: 'run' to execute | 'move <from> <to>' | 'del <n>' | 'quit' (back to menu)", "dim"))
         parts = input("queue> ").split()
         if not parts:
             continue
@@ -155,7 +168,7 @@ def confirm_risky(queue: List[Entry]) -> Tuple[List[Entry], Set[str]]:
         if not e["risky"] or e["id"] in approved:
             kept.append(e)
             continue
-        print("\n[!] RISKY: %s -> %s" % (e["name"], e["command"]))
+        print("\n%s %s -> %s" % (STYLE.paint("[!] RISKY:", "risky"), e["name"], e["command"]))
         if input("    Type 'yes' to run: ").strip() == "yes":
             approved.add(e["id"])
             kept.append(e)
@@ -183,16 +196,16 @@ def ensure_sudo(queue: List[Entry], keeper: SudoKeepAlive) -> None:
     if cached:
         question = "Keep sudo unlocked while this menu is open? [Y/n]: "
     else:
-        print("\nSome jobs need sudo and your password isn't cached.")
+        print("\n" + STYLE.paint("Some jobs need sudo and your password isn't cached.", "warn"))
         question = "Enter it now and keep sudo unlocked while this menu is open? [Y/n]: "
     if input(question).strip().lower() not in ("", "y", "yes"):
         keeper.declined = True
         return
     if not cached and subprocess.run(["sudo", "-v"]).returncode != 0:
-        print("sudo did not succeed; jobs that need it will fail.")
+        print(STYLE.paint("sudo did not succeed; jobs that need it will fail.", "fail"))
         return
     keeper.start()
-    print("sudo will stay unlocked until you quit the menu.")
+    print(STYLE.paint("sudo will stay unlocked until you quit the menu.", "ok"))
 
 
 # ---------------------------------------------------------------- running
@@ -218,11 +231,11 @@ def run_job(entry: Entry, params: Dict[str, str], approved: bool) -> Dict:
             except ValueError:
                 doc = None
             if not isinstance(doc, dict):
-                print("  | " + line)
+                print("  %s %s" % (STYLE.paint("|", "dim"), line))
                 continue
             event = doc.get("event")
             if event == "output":
-                marker = "!" if doc.get("stream") == "stderr" else "|"
+                marker = STYLE.paint("!", "fail") if doc.get("stream") == "stderr" else STYLE.paint("|", "dim")
                 print("  %s %s" % (marker, doc.get("text", "")))
             elif event == "job_end":
                 result = {k: doc.get(k) for k in ("status", "exit_code", "reason")}
@@ -243,26 +256,28 @@ def run_queue_interactive(queue: List[Entry], params: Dict[str, str], approved: 
     line = "=" * 60
     ok = failed = 0
     for position, e in enumerate(queue, 1):
-        print("\n%s\n[%d/%d] %s\n%s" % (line, position, len(queue), e["name"], line))
+        print("\n%s\n%s\n%s" % (STYLE.paint(line, "dim"),
+                                STYLE.paint("[%d/%d] %s" % (position, len(queue), e["name"]), "title"),
+                                STYLE.paint(line, "dim")))
         result = run_job(e, params, e["id"] in approved)
         if result.get("status") == "ok":
             ok += 1
-            print("\nOK: %s" % e["name"])
+            print("\n" + STYLE.paint("OK: %s" % e["name"], "ok"))
             continue
         failed += 1
         reason = result.get("reason")
         detail = "exit %s" % result["exit_code"] if result.get("exit_code") is not None else reason
-        print("\nFAILED: %s (%s)" % (e["name"], detail))
+        print("\n" + STYLE.paint("FAILED: %s (%s)" % (e["name"], detail), "fail"))
         if reason == "sudo_password_required":
-            print("  hint: run 'sudo -v' to cache your password, then try again.")
+            print(STYLE.paint("  hint: run 'sudo -v' to cache your password, then try again.", "warn"))
         if reason == "interrupted":
-            print("queue interrupted.")
+            print(STYLE.paint("queue interrupted.", "warn"))
             break
         if position < len(queue) and input("[c]ontinue / [q]uit queue: ").strip().lower() == "q":
-            print("queue aborted.")
+            print(STYLE.paint("queue aborted.", "warn"))
             break
     not_run = len(queue) - ok - failed
-    print("\nDone: %d ok, %d failed%s." % (ok, failed, ", %d not run" % not_run if not_run else ""))
+    print("\n" + STYLE.paint("Done: %d ok, %d failed%s." % (ok, failed, ", %d not run" % not_run if not_run else ""), "bold"))
 
 
 # ---------------------------------------------------------------- your own commands
@@ -334,8 +349,56 @@ def reload_entries(entries: List[Entry]) -> List[Entry]:
         return entries
 
 
+# ---------------------------------------------------------------- start screen
+def system_box(info: Dict, count: int) -> List[str]:
+    """The [ SYSTEM ] block: what Tacman found out about this machine."""
+    divider = "─" * 44 if can_encode(sys.stdout, "─") else "-" * 44
+    like = (", like " + " ".join(info["id_like"])) if info.get("id_like") else ""
+    if info.get("is_root"):
+        sudo = STYLE.paint("running as root (sudo not needed)", "ok")
+    elif info.get("sudo_cached"):
+        sudo = STYLE.paint("unlocked", "ok")
+    else:
+        sudo = STYLE.paint("locked - will ask when needed", "warn")
+    rows = [
+        ("Distro", "%s (%s)%s" % (info["distro_name"], info["distro_id"], like)),
+        ("Package manager", info.get("pkg_manager") or "none found"),
+        ("Commands", "%d available" % count),
+        ("sudo", sudo),
+    ]
+    lines = [STYLE.paint("[ SYSTEM ]", "title"), STYLE.paint(divider, "dim")]
+    lines += ["%s : %s" % (STYLE.paint("%-15s" % label, "dim"), value) for label, value in rows]
+    return lines
+
+
+def show_start_screen(info: Dict, count: int) -> None:
+    """Banner (real terminals only), tagline, then the system box."""
+    if sys.stdout.isatty():
+        for line in banner_lines(STYLE, sys.stdout, os.environ):
+            print(line)
+        print()
+    print(STYLE.paint("Pick Linux commands from a menu instead of typing them", "bold"))
+    print(STYLE.paint("v%s  |  Debian & Arch  |  type 'q' to quit" % __version__, "dim"))
+    print()
+    print("\n".join(system_box(info, count)))
+    if not info["supported"]:
+        print(STYLE.paint("Note: this distro isn't supported yet (v1 covers Debian and Arch families);\n"
+                          "package entries are hidden.", "warn"))
+
+
 # ---------------------------------------------------------------- main
-def main() -> int:
+def main(no_color: bool = False) -> int:
+    """Run the menu. Colors are on only for the duration of this call."""
+    global STYLE
+    previous = STYLE
+    try:
+        return _main(no_color)
+    finally:
+        STYLE = previous
+
+
+def _main(no_color: bool) -> int:
+    global STYLE
     try:
         info = call("info")
         entries = call("list")["entries"]
@@ -343,11 +406,8 @@ def main() -> int:
         print("tacman: %s" % exc, file=sys.stderr)
         return 1
 
-    like = ("  |  like: " + " ".join(info["id_like"])) if info["id_like"] else ""
-    print("Distro: %s (%s)%s" % (info["distro_name"], info["distro_id"], like))
-    if not info["supported"]:
-        print("Note: this distro isn't supported yet (v1 covers Debian and Arch families);\n"
-              "package entries are hidden.")
+    STYLE = make_style(sys.stdout, os.environ, no_color)
+    show_start_screen(info, len(entries))
     if not entries:
         print("No catalog entries apply to this machine.")
         return 1
