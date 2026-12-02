@@ -204,7 +204,7 @@ def cmd_custom_delete(args) -> int:
 
 def cmd_menu(args) -> int:
     from .menu import main as menu_main
-    return menu_main()
+    return menu_main(no_color=getattr(args, "no_color", False))
 
 
 def _interactive() -> bool:
@@ -275,6 +275,7 @@ def build_parser() -> argparse.ArgumentParser:
     cp.add_argument("id")
 
     p = sub.add_parser("menu", help="interactive menu: pick commands by number or keyword")
+    p.add_argument("--no-color", action="store_true", help="no colors (also: set NO_COLOR=1)")
     p.set_defaults(func=cmd_menu)
     return parser
 

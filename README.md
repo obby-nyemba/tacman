@@ -24,10 +24,16 @@ cd tacman
 python3 -m tacman
 ```
 
-That opens the menu. It looks like this (trimmed):
+That opens the menu, under a colored TACMAN banner. Below the banner it looks like this
+(trimmed):
 
 ```
-Distro: Arch Linux (arch)
+[ SYSTEM ]
+────────────────────────────────────────────
+Distro          : Arch Linux (arch)
+Package manager : pacman
+Commands        : 31 available
+sudo            : locked - will ask when needed
 
 == System info ==
     1. Kernel & hostname                         uname -a
@@ -50,6 +56,11 @@ whether to continue or stop. Type `add` to add a command of your own, `delete` t
 remove one of yours, and `q` to quit.
 
 ![Picking two commands and running them](docs/images/run.png)
+
+In a terminal the menu uses color: red for risky commands, yellow for ones that need
+sudo, green for success. Set `NO_COLOR=1` or run `python3 -m tacman menu --no-color` to
+turn the colors off, or `TACMAN_THEME=matrix` (or `sunset`) to change the banner colors.
+Scripts and the JSON commands never get colors.
 
 To get a `tacman` command instead of `python3 -m tacman`, run `pip install .` inside
 a virtual environment, or `pipx install .`
