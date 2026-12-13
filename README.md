@@ -49,11 +49,12 @@ sudo            : locked - will ask when needed
 
 ![The Tacman menu on Arch Linux](docs/images/menu.png)
 
-Type numbers, ranges or a keyword, separated by spaces: `1 4 6-8`, or `disk`. Then
-review your queue (`move 2 1`, `del 3`, `run`). Tacman asks for anything a command
-needs, like a package name, runs the jobs one at a time, and if one fails you choose
-whether to continue or stop. Type `add` to add a command of your own, `delete` to
-remove one of yours, and `q` to quit.
+Type numbers, ranges or a keyword, separated by spaces: `1 4 6-8`, or `disk`, then
+press Enter. Tacman runs your picks one at a time, in the order you typed them. It asks
+first for anything a command needs, like a package name, and if one fails you choose
+whether to continue or stop. Add a `?` at the end (`1 4 6-8 ?`) to look over the queue
+first: there `move 2 1` and `del 3` reorder or remove jobs, and `run` starts it. Type
+`add` to add a command of your own, `delete` to remove one of yours, and `q` to quit.
 
 ![Picking two commands and running them](docs/images/run.png)
 

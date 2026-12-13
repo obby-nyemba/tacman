@@ -35,7 +35,7 @@ class MenuCustomTests(unittest.TestCase):
     def test_add_run_and_delete_in_one_session(self):
         code, text = self.session(
             "add", "Say hi", "demo", "", "echo hi from the menu", "n", "n",   # add (category left empty)
-            "say-hi", "run", "",                                              # pick it, run it, back to menu
+            "say-hi", "",                                                     # pick it (Enter runs it), back to menu
             "delete", "1", "yes",                                             # delete it again
             "q")
         self.assertEqual(code, 0)
