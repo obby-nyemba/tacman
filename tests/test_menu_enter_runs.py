@@ -34,10 +34,10 @@ class EnterRunsTests(unittest.TestCase):
         self.assertEqual(asked, 2)  # the pick, and the 'press Enter to return' prompt: nothing else
 
     def test_several_picks_run_in_the_order_typed(self):
-        _, text, _ = self.session("uptime kernel", "q")
-        self.assertLess(text.index("[1/2] Uptime & load"), text.index("[2/2] Kernel & hostname"))
-        _, text, _ = self.session("kernel uptime", "q")
-        self.assertLess(text.index("[1/2] Kernel & hostname"), text.index("[2/2] Uptime & load"))
+        _, text, _ = self.session("disk-usage kernel", "q")
+        self.assertLess(text.index("[1/2] Disk usage"), text.index("[2/2] Kernel & hostname"))
+        _, text, _ = self.session("kernel disk-usage", "q")
+        self.assertLess(text.index("[1/2] Kernel & hostname"), text.index("[2/2] Disk usage"))
 
     def test_a_risky_pick_still_has_to_be_confirmed(self):
         code, text, _ = self.session("networking", "no", "q")
@@ -58,8 +58,8 @@ class EnterRunsTests(unittest.TestCase):
         self.assertIn("OK: Kernel & hostname", text)
 
     def test_the_review_screen_can_reorder(self):
-        _, text, _ = self.session("uptime kernel ?", "move 2 1", "run", "", "q")
-        self.assertLess(text.index("[1/2] Kernel & hostname"), text.index("[2/2] Uptime & load"))
+        _, text, _ = self.session("disk-usage kernel ?", "move 2 1", "run", "", "q")
+        self.assertLess(text.index("[1/2] Kernel & hostname"), text.index("[2/2] Disk usage"))
 
     def test_leaving_the_review_screen_runs_nothing(self):
         _, text, _ = self.session("kernel ?", "quit", "q")
