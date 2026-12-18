@@ -1,4 +1,6 @@
 """tacman engine: curated Linux command catalog with a JSON interface."""
 
-__version__ = "0.4.1"
+memory-tracker
+__version__ = "0.5.0"
+main
 SCHEMA = 1  # JSON contract version, see INTERFACE.md

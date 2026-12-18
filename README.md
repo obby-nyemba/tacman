@@ -5,7 +5,7 @@
 Pick Linux commands from a menu instead of typing them. Python engine with a
 JSON interface, built for Debian and Arch.
 
-Tacman has a catalog of about 30 everyday admin commands (system info, packages,
+Tacman has a catalog of over 30 everyday admin commands (system info, packages,
 disk, network, users, services). It detects your distro, shows only the commands
 that work on it, lets you pick several, and runs them one at a time with live
 output. Risky commands need an explicit yes.
@@ -32,7 +32,7 @@ That opens the menu, under a colored TACMAN banner. Below the banner it looks li
 ────────────────────────────────────────────
 Distro          : Arch Linux (arch)
 Package manager : pacman
-Commands        : 31 available
+Commands        : 34 available
 sudo            : locked - will ask when needed
 
 == System info ==
