@@ -429,11 +429,18 @@ def _main(no_color: bool) -> int:
                 if delete_custom_entry(entries):
                     entries = reload_entries(entries)
                 continue
+            # Enter runs your picks, in the order you typed them. A '?' at the end
+            # opens the review screen first, to reorder or remove jobs.
+            words = selection.split()
+            review = bool(words) and words[-1] == "?"
+            if review:
+                selection = " ".join(words[:-1])
             numbers = parse_selection(selection, entries)
             if not numbers:
                 print("nothing matched")
                 continue
-            queue = review_queue([entries[n - 1] for n in numbers])
+            chosen = [entries[n - 1] for n in numbers]
+            queue = review_queue(chosen) if review else chosen
             if queue is None:
                 continue
             params = collect_params(queue)

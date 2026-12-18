@@ -126,14 +126,14 @@ class EngineIntegrationTests(unittest.TestCase):
         self.assertIn("  | ", out.getvalue())
 
     def test_full_session_runs_a_job(self):
-        code, text = self.session("kernel", "run", "q")
+        code, text = self.session("kernel", "q")
         self.assertEqual(code, 0)
         self.assertIn("[1/1] Kernel & hostname", text)
         self.assertIn("OK: Kernel & hostname", text)
         self.assertIn("Done: 1 ok, 0 failed.", text)
 
     def test_declined_risky_job_never_runs(self):
-        code, text = self.session("networking", "run", "no", "q")
+        code, text = self.session("networking", "no", "q")
         self.assertEqual(code, 0)
         self.assertIn("skipped by user", text)
         self.assertIn("nothing left to run", text)

@@ -290,5 +290,26 @@
     "category": "Services",
     "command": "journalctl -p err -b --no-pager",
     "sudo": true
+  },
+  {
+    "id": "top-memory-processes",
+    "name": "Top memory processes",
+    "description": "10 biggest processes by RAM",
+    "category": "Memory",
+    "command": "ps -eo pid,user,rss,comm --sort=-rss | head -11 | awk 'NR==1 {printf \"%7s %-10s %10s  %s\\n\", \"PID\", \"USER\", \"MEMORY\", \"COMMAND\"; next} {c=$4; for (i=5; i<=NF; i++) c=c\" \"$i; printf \"%7d %-10s %7.1f MB  %s\\n\", $1, $2, $3/1024, c}'"
+  },
+  {
+    "id": "top-memory-programs",
+    "name": "Top memory by program",
+    "description": "RAM per program, all its processes added up",
+    "category": "Memory",
+    "command": "ps -eo rss=,comm= | awk '{r=$1; $1=\"\"; sub(/^ +/, \"\"); m[$0]+=r; n[$0]++} END {for (k in m) printf \"%8.1f MB  %3d proc  %s\\n\", m[k]/1024, n[k], k}' | sort -rn | head -10"
+  },
+  {
+    "id": "watch-memory",
+    "name": "Watch memory",
+    "description": "available RAM every 2 seconds for 1 minute",
+    "category": "Memory",
+    "command": "total=$(free -m | awk '/^Mem:/ {print $2}'); echo \"Available RAM (of $total MB) every 2 seconds for 1 minute. Ctrl+C stops.\"; n=0; low=; while [ $n -lt 30 ]; do a=$(free -m | awk '/^Mem:/ {print $7}'); if [ -z \"$low\" ] || [ \"$a\" -lt \"$low\" ]; then low=$a; fi; echo \"$(date +%T)  available $a MB\"; n=$((n+1)); if [ $n -lt 30 ]; then sleep 2; fi; done; echo \"Lowest available: $low MB\""
   }
 ]

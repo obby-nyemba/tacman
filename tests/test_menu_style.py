@@ -152,7 +152,7 @@ class RealSessionTests(unittest.TestCase):
         self.assertEqual(strip_ansi(neon), strip_ansi(matrix))
 
     def test_a_colored_run_reads_the_same_once_the_codes_are_removed(self):
-        _, colored = self.session(TTY(), ["kernel", "run", "q"])
+        _, colored = self.session(TTY(), ["kernel", "q"])
         text = strip_ansi(colored)
         self.assertIn("[1/1] Kernel & hostname", text)
         self.assertIn("OK: Kernel & hostname", text)
