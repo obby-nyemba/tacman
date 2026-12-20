@@ -63,7 +63,7 @@ class CatalogTests(unittest.TestCase):
     def test_menu_order_follows_categories(self):
         cats = [e.category for e in load_catalog(DEBIAN, NO_CUSTOM)]
         self.assertEqual(cats[0], "System info")
-        self.assertEqual(cats[-1], "Services")
+        self.assertEqual(cats[-1], "Memory")  # unknown categories (new ones) come after the known ones
 
     def test_custom_entries_merge_and_bad_ones_are_skipped(self):
         custom = [
@@ -81,7 +81,9 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(by_id["docker-containers"].source, "custom")
         self.assertEqual(by_id["disk-usage"].source, "builtin")
         self.assertEqual(len(warnings), 2)
-        self.assertEqual(entries[-1].category, "Docker")  # custom categories go last
+        cats = [e.category for e in entries]  # known categories first, then new ones alphabetically
+        self.assertLess(cats.index("Services"), cats.index("Docker"))
+        self.assertLess(cats.index("Docker"), cats.index("Memory"))
 
     def test_unreadable_custom_file_only_warns(self):
         warnings = []
