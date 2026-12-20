@@ -1,13 +1,11 @@
 # tacman JSON Interface (schema 1) - DRAFT
 
-memory-tracker
 **Implementation status (engine 0.5.0):** everything in this document is
 implemented and tested: `info`, `list`, `plan`, `run` (including `--dry-run`) and
 the `custom add/edit/delete` commands.
 
 `tacman menu` is an interactive front-end that uses only this interface, so it
 doubles as a reference client. `info` and `list` accept `--pretty` for indented
-memory-tracker
 output meant for humans. `tacman --version` prints `tacman 0.5.0` as plain text (the
 one exception to "JSON only"); programs should read `engine_version` from `info`.
 
@@ -138,9 +136,7 @@ types; the menu does.
 
 ```json
 { "schema": 1, "ok": true, "data": {
- memory-tracker
     "engine_version": "0.5.0",
-
     "distro_id": "ubuntu",
     "distro_name": "Ubuntu",
     "id_like": ["debian"],
