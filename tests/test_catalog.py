@@ -63,7 +63,7 @@ class CatalogTests(unittest.TestCase):
     def test_menu_order_follows_categories(self):
         cats = [e.category for e in load_catalog(DEBIAN, NO_CUSTOM)]
         self.assertEqual(cats[0], "System info")
-        self.assertEqual(cats[-1], "Memory")  # unknown categories (new ones) come after the known ones
+        self.assertEqual(cats[-1], "Security")  # groups added later come after the original ones
 
     def test_custom_entries_merge_and_bad_ones_are_skipped(self):
         custom = [
