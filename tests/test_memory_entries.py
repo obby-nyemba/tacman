@@ -59,8 +59,9 @@ class CatalogTests(unittest.TestCase):
 
     def test_they_sit_at_the_end_so_the_existing_numbers_do_not_move(self):
         cats = [e.category for e in load_catalog(DEBIAN, "/nonexistent/catalog.json")]
-        self.assertEqual(cats[-3:], ["Memory"] * 3)
-        self.assertEqual(cats[-4], "Services")
+        first = cats.index("Memory")
+        self.assertEqual(cats[first:first + 3], ["Memory"] * 3)   # one block of three...
+        self.assertEqual(cats[first - 1], "Services")             # ...right after the original groups
 
     def test_valid_shell_syntax(self):
         for entry_id in IDS:

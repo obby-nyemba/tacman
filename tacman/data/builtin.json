@@ -311,5 +311,138 @@
     "description": "available RAM every 2 seconds for 1 minute",
     "category": "Memory",
     "command": "total=$(free -m | awk '/^Mem:/ {print $2}'); echo \"Available RAM (of $total MB) every 2 seconds for 1 minute. Ctrl+C stops.\"; n=0; low=; while [ $n -lt 30 ]; do a=$(free -m | awk '/^Mem:/ {print $7}'); if [ -z \"$low\" ] || [ \"$a\" -lt \"$low\" ]; then low=$a; fi; echo \"$(date +%T)  available $a MB\"; n=$((n+1)); if [ $n -lt 30 ]; then sleep 2; fi; done; echo \"Lowest available: $low MB\""
+  },
+  {
+    "id": "recent-installs",
+    "name": "Recently installed packages",
+    "description": "the last 20 installs from the package log",
+    "category": "Package info",
+    "commands": {
+      "apt": "r=$(grep -h \" install \" /var/log/dpkg.log /var/log/dpkg.log.1 2>/dev/null | sort | tail -20); if [ -n \"$r\" ]; then echo \"$r\"; else echo \"No install records found in the package log\"; fi",
+      "pacman": "r=$(grep -h \"\\[ALPM\\] installed\" /var/log/pacman.log 2>/dev/null | tail -20); if [ -n \"$r\" ]; then echo \"$r\"; else echo \"No install records found in the package log\"; fi"
+    }
+  },
+  {
+    "id": "package-info",
+    "name": "Package info",
+    "description": "details of a package (installed or in the repos)",
+    "category": "Package info",
+    "commands": {
+      "apt": "apt show {package}",
+      "pacman": "pacman -Qi {package} 2>/dev/null || pacman -Si {package}"
+    },
+    "params": [
+      {
+        "name": "package",
+        "prompt": "package name"
+      }
+    ]
+  },
+  {
+    "id": "file-owner",
+    "name": "Which package owns a file",
+    "description": "find the package a file came from",
+    "category": "Package info",
+    "commands": {
+      "apt": "dpkg -S {file} 2>/dev/null || dpkg -S \"$(readlink -f -- {file})\"",
+      "pacman": "pacman -Qo {file}"
+    },
+    "params": [
+      {
+        "name": "file",
+        "prompt": "full path of the file"
+      }
+    ]
+  },
+  {
+    "id": "pending-updates",
+    "name": "Pending updates",
+    "description": "packages with newer versions (as of the last refresh)",
+    "category": "Package info",
+    "commands": {
+      "apt": "apt list --upgradable 2>/dev/null",
+      "pacman": "pacman -Qu || true"
+    }
+  },
+  {
+    "id": "top-cpu-processes",
+    "name": "Top CPU processes",
+    "description": "the 10 busiest processes by CPU",
+    "category": "Processes",
+    "command": "ps -eo pid,user,pcpu,comm --sort=-pcpu | head -11 | awk 'NR==1 {printf \"%7s %-10s %6s  %s\\n\", \"PID\", \"USER\", \"CPU%\", \"COMMAND\"; next} {c=$4; for (i=5; i<=NF; i++) c=c\" \"$i; printf \"%7d %-10s %5.1f%%  %s\\n\", $1, $2, $3, c}'"
+  },
+  {
+    "id": "zombie-processes",
+    "name": "Zombie processes",
+    "description": "finished processes that were never cleaned up",
+    "category": "Processes",
+    "command": "z=$(ps -eo pid,ppid,stat,comm | awk '$3 ~ /^Z/'); if [ -n \"$z\" ]; then echo \"  PID  PPID STAT COMMAND\"; echo \"$z\"; else echo \"No zombie processes - good\"; fi"
+  },
+  {
+    "id": "process-tree",
+    "name": "Process tree",
+    "description": "what started what (first 40 lines)",
+    "category": "Processes",
+    "command": "ps -eo pid,ppid,user,comm --forest | head -40"
+  },
+  {
+    "id": "failed-logins",
+    "name": "Failed login attempts",
+    "description": "recent failed logins",
+    "category": "Security",
+    "command": "lastb -n 15 2>&1 || echo \"No failed-login record found (this system may not keep one)\"",
+    "sudo": true
+  },
+  {
+    "id": "suid-files",
+    "name": "SUID files",
+    "description": "programs that run with their owner's rights (can take a minute)",
+    "category": "Security",
+    "command": "find / -xdev -perm -4000 -type f 2>/dev/null | sort"
+  },
+  {
+    "id": "world-writable-files",
+    "name": "World-writable files",
+    "description": "files anyone can change (first 50)",
+    "category": "Security",
+    "command": "r=$(find / -xdev -type f -perm -0002 2>/dev/null | head -50); if [ -n \"$r\" ]; then echo \"$r\"; else echo \"None found - good\"; fi"
+  },
+  {
+    "id": "ssh-settings",
+    "name": "SSH server settings",
+    "description": "the key settings of the SSH server",
+    "category": "Security",
+    "command": "if command -v sshd >/dev/null 2>&1; then sshd -T | grep -Ei '^(port|permitrootlogin|passwordauthentication|pubkeyauthentication|x11forwarding|maxauthtries) '; else echo \"sshd (the SSH server) is not installed\"; fi",
+    "sudo": true
+  },
+  {
+    "id": "docker-group",
+    "name": "Docker group members",
+    "description": "who has root-equivalent docker access",
+    "category": "Security",
+    "command": "getent group docker || echo \"No docker group on this system\""
+  },
+  {
+    "id": "login-users",
+    "name": "Accounts that can log in",
+    "description": "users with a real login shell",
+    "category": "Security",
+    "command": "awk -F: '$7 !~ /(nologin|false)$/ {printf \"%-20s %s\\n\", $1, $7}' /etc/passwd"
+  },
+  {
+    "id": "empty-passwords",
+    "name": "Accounts with no password",
+    "description": "accounts anyone could log into",
+    "category": "Security",
+    "command": "r=$(awk -F: '$2 == \"\" {print $1}' /etc/shadow); if [ -n \"$r\" ]; then echo \"$r\"; else echo \"None found - good\"; fi",
+    "sudo": true
+  },
+  {
+    "id": "firewall-status",
+    "name": "Firewall status",
+    "description": "ufw, nftables or iptables rules",
+    "category": "Security",
+    "command": "if command -v ufw >/dev/null 2>&1; then ufw status verbose; elif command -v nft >/dev/null 2>&1; then nft list ruleset; elif command -v iptables >/dev/null 2>&1; then iptables -S; else echo \"No firewall tool found (ufw, nft or iptables)\"; fi",
+    "sudo": true
   }
 ]
